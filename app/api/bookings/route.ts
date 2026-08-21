@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/app/lib/supabase";
+import { fetchSystemeApi } from "@/app/lib/systemeio";
 
 // POST /api/bookings — Créer une réservation
 export async function POST(request: Request) {
@@ -59,6 +60,53 @@ export async function POST(request: Request) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
+
+    // --- SYSTEME.IO INTEGRATION ---
+    try {
+      // 1. Inscrire le contact sur Systeme.io
+      const contactPayload = {
+        email: visitorEmail,
+        locale: "fr",
+        fields: [
+          { slug: "first_name", value: visitorName },
+          ...(visitorPhone ? [{ slug: "phone_number", value: visitorPhone }] : []),
+        ],
+      };
+
+      const contactResult = await fetchSystemeApi("/contacts", {
+        method: "POST",
+        body: JSON.stringify(contactPayload),
+      });
+
+      // 2. Taguer le contact comme "Rendez-vous - Réservé"
+      if (contactResult.success && contactResult.data?.id) {
+        const contactId = contactResult.data.id;
+
+        const tagsRes = await fetchSystemeApi("/tags");
+        let tagId = tagsRes.data?.items?.find(
+          (t: any) => t.name.toLowerCase() === "rendez-vous - réservé"
+        )?.id;
+
+        if (!tagId) {
+          const newTagRes = await fetchSystemeApi("/tags", {
+            method: "POST",
+            body: JSON.stringify({ name: "Rendez-vous - Réservé" }),
+          });
+          tagId = newTagRes.data?.id;
+        }
+
+        if (tagId) {
+          await fetchSystemeApi(`/contacts/${contactId}/tags`, {
+            method: "POST",
+            body: JSON.stringify({ tagId }),
+          });
+        }
+      }
+    } catch (sysErr) {
+      console.error("Erreur synchronisation Systeme.io (Booking):", sysErr);
+      // On ne bloque pas la réponse si Systeme.io échoue, le rdv est quand même pris dans Supabase.
+    }
+    // ------------------------------
 
     return NextResponse.json({
       success: true,

@@ -4,7 +4,7 @@ import { fetchSystemeApi } from "@/app/lib/systemeio";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { firstName, lastName, email, phone } = body;
+    const { firstName, lastName, email, phone, situation } = body;
 
     if (!firstName || !email || !phone) {
       return NextResponse.json(
@@ -21,6 +21,7 @@ export async function POST(request: Request) {
         { slug: "first_name", value: firstName },
         { slug: "surname", value: lastName || "" },
         { slug: "phone_number", value: phone },
+        ...(situation ? [{ slug: "situation", value: situation }] : []),
       ],
     };
 

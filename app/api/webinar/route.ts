@@ -21,7 +21,7 @@ export async function POST(request: Request) {
         { slug: "first_name", value: firstName },
         { slug: "surname", value: lastName || "" },
         { slug: "phone_number", value: phone },
-        ...(role ? [{ slug: "notes_objectif", value: `Statut: ${role}` }] : []),
+        ...(role ? [{ slug: "objectif", value: `Statut: ${role}` }] : []),
       ],
     };
 
