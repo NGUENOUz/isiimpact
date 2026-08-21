@@ -73,15 +73,15 @@ export default function Footer() {
             <ul className="space-y-3 text-sm text-gray-400">
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-[#E30613]" />
-                <span className="truncate">contact@isiimpact.com</span>
+                <span className="truncate">gehyisiimapct@gmail.com</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-[#E30613]" />
-                <span>+225 07 88 88 88 88</span>
+                <span>+393755587919</span>
               </li>
               <li className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-[#E30613]" />
-                <span>Abidjan, Côte d'Ivoire</span>
+                <span>Milan, Italy</span>
               </li>
             </ul>
           </div>

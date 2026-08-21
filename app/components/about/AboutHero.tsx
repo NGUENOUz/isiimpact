@@ -38,7 +38,7 @@ export default function AboutHero() {
             <div className="w-14 h-1 bg-[#E30613] rounded-full" />
 
             <p className="text-gray-600 text-base sm:text-lg leading-relaxed max-w-2xl">
-              <strong>ISI Impact</strong> est un cabinet d'accompagnement spécialisé en coaching individuel, formation en groupe et développement personnel. Nous accompagnons les jeunes, les entrepreneurs, les managers et les organisations  pour surmonter les blocages décisionnels et réaliser leurs objectifs d'avenir.
+              <strong>ISI Impact</strong> est votre partenaire stratégique vers l'excellence. Expert en management, coaching et développement du leadership, nous transformons le potentiel des entrepreneurs, managers et organisations en résultats concrets. Surmontez vos défis, optimisez vos décisions et propulsez votre croissance.
             </p>
 
             {/* Badges Highlights */}

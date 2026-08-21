@@ -29,6 +29,7 @@ export default function LeadMagnetPage() {
     lastName: "",
     email: "",
     phone: "",
+    situation: "",
   });
 
   const [loading, setLoading] = useState(false);
@@ -249,6 +250,25 @@ export default function LeadMagnetPage() {
                         placeholder="+509 12 34 56 78 ou +1 234 567 8900"
                         className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#E30613] transition-colors"
                       />
+                    </div>
+
+                    {/* Situation actuelle */}
+                    <div>
+                      <label className="text-xs font-bold text-slate-300 block mb-1.5">
+                        Situation actuelle *
+                      </label>
+                      <select
+                        required
+                        value={form.situation}
+                        onChange={(e) => setForm({ ...form, situation: e.target.value })}
+                        className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#E30613] transition-colors appearance-none"
+                      >
+                        <option value="" disabled>Sélectionnez votre situation</option>
+                        <option value="Étudiant">Étudiant</option>
+                        <option value="Salarié">Salarié</option>
+                        <option value="Employeur">Employeur</option>
+                        <option value="Autre">Autre</option>
+                      </select>
                     </div>
 
                     {/* Submit CTA Button */}

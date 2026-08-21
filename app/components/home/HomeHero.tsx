@@ -138,11 +138,11 @@ export default function HomeHero() {
                   className="text-[#E30613] text-base sm:text-lg font-black italic mb-0.5"
                   style={{ fontFamily: "Georgia, serif" }}
                 >
-                  Jean Gehy
+                  Jean-Noël Géhy
                 </p>
-                <p className="text-xs font-bold text-white">Jean Noël Gehy</p>
+                <p className="text-[11px] font-bold text-white mt-1">Fondateur Isiimpact</p>
                 <p className="text-[10px] text-gray-400 mt-0.5 leading-tight">
-                  Fondateur &amp; Expert en Leadership et Management
+                  Expert en Leadership &amp; Management
                 </p>
               </div>
 

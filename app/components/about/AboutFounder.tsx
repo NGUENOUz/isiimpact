@@ -42,13 +42,13 @@ export default function AboutFounder() {
                   className="text-[#E30613] text-2xl font-black italic mb-1"
                   style={{ fontFamily: "Georgia, serif" }}
                 >
-                  Jean Gehy
+                  Jean-Noël Géhy
                 </p>
-                <h3 className="text-lg font-black text-white">
-                  Jean Noël Gehy
+                <h3 className="text-lg font-black text-white mt-1">
+                  Fondateur Isiimpact
                 </h3>
                 <p className="text-xs text-gray-400 mt-0.5">
-                  Fondateur &amp; Expert en Leadership, Management &amp; Développement Personnel
+                  Expert en Leadership &amp; Management
                 </p>
               </div>
             </div>
