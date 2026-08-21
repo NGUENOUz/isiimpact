@@ -21,19 +21,19 @@ const contactDetails = [
   {
     icon: <MapPin className="w-6 h-6 text-[#E30613]" />,
     title: "Notre Siège",
-    subtitle: "Abidjan, Côte d'Ivoire",
-    detail: "Cocody Ambassades, Rue des Laurets",
+    subtitle: "Milan, Italy",
+    detail: "",
   },
   {
     icon: <Phone className="w-6 h-6 text-[#E30613]" />,
     title: "Téléphone & WhatsApp",
-    subtitle: "+225 07 88 88 88 88",
+    subtitle: "+393755587919",
     detail: "Disponible du lun. au ven.",
   },
   {
     icon: <Mail className="w-6 h-6 text-[#E30613]" />,
     title: "Adresse E-mail",
-    subtitle: "contact@isiimpact.com",
+    subtitle: "gehyisiimapct@gmail.com",
     detail: "Réponse garantie sous 24h",
   },
   {
@@ -309,7 +309,7 @@ export default function ContactForm() {
                   Besoin d'une réponse immédiate ? Écrivez-nous directement sur WhatsApp pour échanger rapidement avec un conseiller.
                 </p>
                 <a
-                  href="https://wa.me/2250788888888?text=Bonjour%20ISI%20Impact,%20je%20souhaite%20des%20informations."
+                  href="https://wa.me/393755587919?text=Bonjour%20ISI%20Impact,%20je%20souhaite%20des%20informations."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-green-700 hover:text-green-800 hover:underline pt-1"
