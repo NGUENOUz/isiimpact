@@ -19,13 +19,11 @@ import {
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
 
+import { supabase } from "@/app/lib/supabase";
+
 const SPEAKER_IMAGE =
   "https://res.cloudinary.com/dcsl6xhli/image/upload/v1786495197/ChatGPT_Image_Jul_31__2026__06_37_27_PM-removebg-preview_syhuvk.png";
 
-// Date de fin du compte à rebours (ex: 7 jours à partir de maintenant)
-const TARGET_DATE = new Date();
-TARGET_DATE.setDate(TARGET_DATE.getDate() + 7);
-TARGET_DATE.setHours(19, 0, 0, 0);
 
 export default function WebinairePage() {
   const [form, setForm] = useState({
@@ -48,10 +46,35 @@ export default function WebinairePage() {
     seconds: 0,
   });
 
+  const [webinar, setWebinar] = useState<any>(null);
+  const [pageLoading, setPageLoading] = useState(true);
+
   useEffect(() => {
+    async function loadWebinar() {
+      const { data, error } = await supabase
+        .from("webinars")
+        .select("*")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single();
+      
+      if (data) {
+        setWebinar(data);
+      }
+      setPageLoading(false);
+    }
+    loadWebinar();
+  }, []);
+
+  useEffect(() => {
+    if (!webinar) return;
+
+    const targetDate = new Date(`${webinar.date}T${webinar.time}`);
+
     const updateTimer = () => {
       const now = new Date().getTime();
-      const difference = TARGET_DATE.getTime() - now;
+      const difference = targetDate.getTime() - now;
 
       if (difference > 0) {
         setTimeLeft({
@@ -60,13 +83,15 @@ export default function WebinairePage() {
           minutes: Math.floor((difference / 1000 / 60) % 60),
           seconds: Math.floor((difference / 1000) % 60),
         });
+      } else {
+        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
       }
     };
 
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [webinar]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,7 +102,11 @@ export default function WebinairePage() {
       const res = await fetch("/api/webinar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          tagId: webinar?.systemeio_tag_id || null,
+          webinarId: webinar?.id || null
+        }),
       });
 
       const data = await res.json();
@@ -128,11 +157,11 @@ export default function WebinairePage() {
                 <div className="bg-gray-50 rounded-2xl p-5 border border-gray-100 text-left max-w-md mx-auto mb-8 space-y-2">
                   <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
                     <Calendar className="w-4 h-4 text-[#E30613]" />
-                    <span>Jeudi 28 Août 2026</span>
+                    <span>{new Date(webinar?.date).toLocaleDateString("fr-FR", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
                     <Clock className="w-4 h-4 text-[#E30613]" />
-                    <span>19h00 (Heure de Paris / Rome)</span>
+                    <span>{webinar?.time} (Heure de Paris / Rome)</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-gray-500">
                     <Video className="w-4 h-4 text-gray-400" />
@@ -180,13 +209,13 @@ export default function WebinairePage() {
 
                   {/* Main Title */}
                   <h1 className="text-3xl sm:text-4xl xl:text-5xl font-black text-gray-900 leading-tight tracking-tight">
-                    Comment <span className="text-[#E30613]">clarifier vos objectifs</span> &amp; concrétiser vos projets cette année.
+                    {webinar ? webinar.title : "Aucun webinaire programmé pour le moment."}
                   </h1>
 
                   <div className="w-16 h-1 bg-[#E30613] rounded-full" />
 
                   <p className="text-gray-600 text-base leading-relaxed">
-                    Une Masterclass exclusive et ultra-pratique animée par Jean Noël Gehy pour vous transmettre les outils de leadership et de stratégie indispensables pour lever le doute et agir.
+                    {webinar ? webinar.description : "Veuillez revenir plus tard pour de nouveaux événements."}
                   </p>
 
                   {/* ⏱️ COUNTDOWN TIMER BOX */}
@@ -232,28 +261,25 @@ export default function WebinairePage() {
                   </div>
 
                   {/* What you will learn */}
-                  <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm space-y-4">
-                    <h3 className="font-black text-gray-900 text-base flex items-center gap-2">
-                      <Sparkles className="w-5 h-5 text-[#E30613]" />
-                      Ce que vous allez découvrir durant cette session :
-                    </h3>
+                  {webinar?.benefits && (
+                    <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm space-y-4">
+                      <h3 className="font-black text-gray-900 text-base flex items-center gap-2">
+                        <Sparkles className="w-5 h-5 text-[#E30613]" />
+                        Ce que vous allez découvrir durant cette session :
+                      </h3>
 
-                    <div className="space-y-3">
-                      {[
-                        "La stratégie en 4 étapes pour formaliser vos procédures et éviter la dispersion.",
-                        "Comment dépasser la peur du risque et prendre des décisions fermes.",
-                        "Les piliers du leadership personnel pour faire avancer vos équipes et vos projets.",
-                        "Session en direct de Questions & Réponses avec Jean Noël Gehy.",
-                      ].map((item, index) => (
-                        <div key={index} className="flex items-start gap-3">
-                          <CheckCircle2 className="w-5 h-5 text-[#E30613] shrink-0 mt-0.5" />
-                          <p className="text-xs sm:text-sm text-gray-700 font-medium leading-relaxed">
-                            {item}
-                          </p>
-                        </div>
-                      ))}
+                      <div className="space-y-3">
+                        {webinar.benefits.split("\n").filter((b: string) => b.trim() !== "").map((item: string, index: number) => (
+                          <div key={index} className="flex items-start gap-3">
+                            <CheckCircle2 className="w-5 h-5 text-[#E30613] shrink-0 mt-0.5" />
+                            <p className="text-xs sm:text-sm text-gray-700 font-medium leading-relaxed">
+                              {item}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Speaker Box */}
                   <div className="flex items-center gap-4 bg-gray-900 text-white rounded-2xl p-4 sm:p-5 shadow-lg">
@@ -282,7 +308,7 @@ export default function WebinairePage() {
                         Réservation Rapide
                       </span>
                       <h2 className="text-2xl font-black text-gray-900">
-                        Réservez votre place
+                        {webinar ? "Réservez votre place" : "Inscriptions fermées"}
                       </h2>
                       <p className="text-xs text-gray-500 mt-1">
                         Accès gratuit sur inscription préalable.
@@ -378,7 +404,7 @@ export default function WebinairePage() {
                       {/* Submit CTA */}
                       <button
                         type="submit"
-                        disabled={loading}
+                        disabled={loading || !webinar}
                         className="w-full flex items-center justify-center gap-2 bg-[#E30613] hover:bg-[#c0040f] text-white py-4 rounded-xl font-black text-sm uppercase tracking-wider transition-all shadow-md hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
                       >
                         {loading ? (

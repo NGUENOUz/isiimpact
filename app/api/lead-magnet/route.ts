@@ -1,16 +1,34 @@
 import { NextResponse } from "next/server";
 import { fetchSystemeApi } from "@/app/lib/systemeio";
+import { supabase } from "@/app/lib/supabase";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { firstName, lastName, email, phone, situation } = body;
+    const { firstName, lastName, email, phone, situation, tagId: bodyTagId, leadMagnetId } = body;
 
     if (!firstName || !email || !phone) {
       return NextResponse.json(
         { error: "Veuillez remplir tous les champs obligatoires (prénom, email, WhatsApp)." },
         { status: 400 }
       );
+    }
+
+    if (leadMagnetId) {
+      const { error: dbError } = await supabase
+        .from("lead_magnet_participants")
+        .insert({
+          lead_magnet_id: leadMagnetId,
+          first_name: firstName,
+          last_name: lastName || null,
+          email,
+          phone,
+          situation: situation || null,
+        });
+
+      if (dbError) {
+        console.error("Erreur insertion base de données locale:", dbError);
+      }
     }
 
     // 1. Inscrire le contact sur Systeme.io
@@ -35,17 +53,21 @@ export async function POST(request: Request) {
       const contactId = contactResult.data.id;
 
       // Récupérer ou créer le tag Lead Magnet
-      const tagsRes = await fetchSystemeApi("/tags");
-      let tagId = tagsRes.data?.items?.find(
-        (t: any) => t.name.toLowerCase() === "lead magnet - guide gratuit"
-      )?.id;
+      let tagId = bodyTagId;
 
       if (!tagId) {
-        const newTagRes = await fetchSystemeApi("/tags", {
-          method: "POST",
-          body: JSON.stringify({ name: "Lead Magnet - Guide Gratuit" }),
-        });
-        tagId = newTagRes.data?.id;
+        const tagsRes = await fetchSystemeApi("/tags");
+        tagId = tagsRes.data?.items?.find(
+          (t: any) => t.name.toLowerCase() === "lead magnet - téléchargement"
+        )?.id;
+
+        if (!tagId) {
+          const newTagRes = await fetchSystemeApi("/tags", {
+            method: "POST",
+            body: JSON.stringify({ name: "Lead Magnet - Téléchargement" }),
+          });
+          tagId = newTagRes.data?.id;
+        }
       }
 
       if (tagId) {

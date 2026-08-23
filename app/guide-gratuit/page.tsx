@@ -16,12 +16,10 @@ import {
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
 
+import { supabase } from "@/app/lib/supabase";
+
 const LOGO_URL =
   "https://res.cloudinary.com/dcsl6xhli/image/upload/v1785512523/isislogo_xuaj2i.png";
-
-// URL du PDF gratuit (ou lien provisoire)
-const PDF_DOWNLOAD_URL =
-  "https://res.cloudinary.com/dcsl6xhli/image/upload/v1786502067404/media__1786502067404.pdf";
 
 export default function LeadMagnetPage() {
   const [form, setForm] = useState({
@@ -31,7 +29,26 @@ export default function LeadMagnetPage() {
     phone: "",
     situation: "",
   });
+  const [leadMagnet, setLeadMagnet] = useState<any>(null);
+  const [pageLoading, setPageLoading] = useState(true);
 
+  useEffect(() => {
+    async function loadLeadMagnet() {
+      const { data, error } = await supabase
+        .from("lead_magnets")
+        .select("*")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single();
+      
+      if (data) {
+        setLeadMagnet(data);
+      }
+      setPageLoading(false);
+    }
+    loadLeadMagnet();
+  }, []);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -45,7 +62,11 @@ export default function LeadMagnetPage() {
       const res = await fetch("/api/lead-magnet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          tagId: leadMagnet?.systemeio_tag_id || null,
+          leadMagnetId: leadMagnet?.id || null
+        }),
       });
 
       const data = await res.json();
@@ -99,7 +120,7 @@ export default function LeadMagnetPage() {
 
               {/* Download CTA */}
               <a
-                href={PDF_DOWNLOAD_URL}
+                href={leadMagnet?.file_url || "#"}
                 target="_blank"
                 rel="noopener noreferrer"
                 download
@@ -130,32 +151,30 @@ export default function LeadMagnetPage() {
                 </span>
 
                 <h1 className="text-3xl sm:text-4xl xl:text-5xl font-black text-white leading-tight">
-                  Les <span className="text-[#E30613]">5 Clés</span> pour surmonter le doute &amp; réussir chaque décision.
+                  {leadMagnet ? leadMagnet.title : "Aucun e-book disponible"}
                 </h1>
 
                 <div className="w-16 h-1 bg-[#E30613] rounded-full" />
 
                 <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-                  Découvrez la méthode éprouvée par Jean Noël Gehy (12+ ans d'expérience) pour sortir du mindset limiteur, formaliser vos procédures et concrétiser vos objectifs d'avenir.
+                  {leadMagnet ? leadMagnet.description : "Veuillez revenir plus tard pour de nouvelles ressources."}
                 </p>
 
                 {/* Key takeaways list */}
-                <div className="space-y-3.5 pt-2">
-                  {[
-                    "Comment identifier et briser les croyances qui bloquent vos décisions.",
-                    "La structure en 3 étapes pour passer de l'idée à la réalisation concrète.",
-                    "Les outils pratiques pour structurer votre quotidien avec clarté.",
-                  ].map((text, i) => (
-                    <div key={i} className="flex items-start gap-3">
-                      <div className="w-6 h-6 rounded-full bg-red-500/10 text-[#E30613] flex items-center justify-center shrink-0 mt-0.5 border border-red-500/20">
-                        <CheckCircle2 className="w-4 h-4" />
+                {leadMagnet?.benefits && (
+                  <div className="space-y-3.5 pt-2">
+                    {leadMagnet.benefits.split("\n").filter((b: string) => b.trim() !== "").map((text: string, i: number) => (
+                      <div key={i} className="flex items-start gap-3">
+                        <div className="w-6 h-6 rounded-full bg-red-500/10 text-[#E30613] flex items-center justify-center shrink-0 mt-0.5 border border-red-500/20">
+                          <CheckCircle2 className="w-4 h-4" />
+                        </div>
+                        <p className="text-xs sm:text-sm text-slate-200 font-medium leading-normal">
+                          {text}
+                        </p>
                       </div>
-                      <p className="text-xs sm:text-sm text-slate-200 font-medium leading-normal">
-                        {text}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
 
                 {/* Mockup Preview Badge */}
                 <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex items-center gap-4">
@@ -178,7 +197,7 @@ export default function LeadMagnetPage() {
 
                   <div className="text-center mb-6">
                     <h2 className="text-xl sm:text-2xl font-black text-white">
-                      Recevez votre guide offert
+                      {leadMagnet ? "Recevez votre guide offert" : "Indisponible"}
                     </h2>
                     <p className="text-slate-400 text-xs mt-1">
                       Remplissez ce court formulaire pour recevoir l'accès immédiat.
@@ -274,7 +293,7 @@ export default function LeadMagnetPage() {
                     {/* Submit CTA Button */}
                     <button
                       type="submit"
-                      disabled={loading}
+                      disabled={loading || !leadMagnet}
                       className="w-full flex items-center justify-center gap-2 bg-[#E30613] hover:bg-[#c0040f] text-white py-4 rounded-xl font-black text-sm uppercase tracking-wide transition-all shadow-lg hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
                     >
                       {loading ? (

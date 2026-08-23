@@ -82,15 +82,19 @@ export default function BookingWizard() {
     setIsSubmitting(true);
 
     try {
-      const res = await fetch("/api/booking", {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Rome";
+      const res = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...formData,
-          serviceId: selectedService.id,
-          serviceName: selectedService.title,
-          date: selectedDate ? format(selectedDate, "yyyy-MM-dd") : "",
-          time: selectedTime,
+          visitorName: `${formData.firstName} ${formData.lastName}`.trim(),
+          visitorEmail: formData.email,
+          visitorPhone: formData.phone,
+          visitorTimezone: tz,
+          sessionType: selectedService.title,
+          bookingDate: selectedDate ? format(selectedDate, "yyyy-MM-dd") : "",
+          startTimeRome: selectedTime,
+          message: formData.notes,
         }),
       });
 

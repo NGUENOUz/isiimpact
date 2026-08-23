@@ -11,12 +11,16 @@ import {
   X,
   LogOut,
   LayoutDashboard,
+  Video,
+  Book,
 } from "lucide-react";
 
 const LOGO_URL = "https://res.cloudinary.com/dcsl6xhli/image/upload/v1785512523/isislogo_xuaj2i.png";
 
 const navItems = [
   { href: "/admin", label: "Tableau de bord", icon: LayoutDashboard },
+  { href: "/admin/webinars", label: "Webinaires", icon: Video },
+  { href: "/admin/ebooks", label: "E-books", icon: Book },
   { href: "/admin/agenda", label: "Mes disponibilités", icon: Calendar },
   { href: "/admin/blocked", label: "Dates bloquées", icon: CalendarX },
   { href: "/admin/reservations", label: "Réservations", icon: Users },
