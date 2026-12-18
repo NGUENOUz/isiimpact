@@ -100,16 +100,23 @@ export async function processInboundMessage(msg: InboundMessage): Promise<void> 
   // 6. Automation désactivée → silence (prise en main humaine)
   if (!conv.automation_enabled || !autoReply) return;
 
-  // 7. Récupérer l'historique de la conversation (20 derniers messages)
-  const { data: history } = await db
+  // 7. Récupérer l'historique de la conversation (20 derniers messages,
+  //    sans le message entrant courant qui vient d'être inséré)
+  const { data: historyRows } = await db
     .from("whatsapp_messages")
-    .select("direction, content")
+    .select("external_message_id, direction, content")
     .eq("conversation_id", conv.id)
-    .order("created_at", { ascending: true })
-    .limit(20);
+    .order("created_at", { ascending: false })
+    .limit(21);
+
+  const history = (historyRows ?? [])
+    .slice()
+    .reverse()
+    .filter(m => m.external_message_id !== msg.messageId)
+    .slice(-20);
 
   // 8. Générer la réponse
-  const reply = await buildReply(msg.text, mode, toHistory(history ?? []));
+  const reply = await buildReply(msg.text, mode, toHistory(history));
   if (!reply) return;
 
   // 9. Envoyer
@@ -135,7 +142,7 @@ async function buildReply(
   const lower = text.toLowerCase().trim();
 
   // Salutation sur premier message (historique vide) → accueil statique rapide
-  if (history.length <= 1 && /^(bonjour|bonsoir|salut|hello|hi|coucou|bjr)/.test(lower)) {
+  if (history.length === 0 && /^(bonjour|bonsoir|salut|hello|hi|coucou|bjr)/.test(lower)) {
     return buildWelcomeMessage(mode === "AVAILABLE" ? "BUSY" : mode);
   }
 

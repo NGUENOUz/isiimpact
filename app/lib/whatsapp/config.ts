@@ -1,15 +1,50 @@
 // app/lib/whatsapp/config.ts
 // Lecture stricte des variables d'environnement WhatsApp
 
-export function getWhatsAppConfig() {
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  const accessToken   = process.env.WHATSAPP_ACCESS_TOKEN;
-  const appSecret     = process.env.WHATSAPP_APP_SECRET;
-  const verifyToken   = process.env.WHATSAPP_VERIFY_TOKEN;
+/**
+ * Nettoie une variable d'environnement :
+ * - supprime les espaces / retours à la ligne autour de la valeur
+ * - supprime les guillemets collés par erreur lors du copier-coller
+ * - supprime un éventuel préfixe "Bearer "
+ */
+function readEnv(name: string): string | undefined {
+  const raw = process.env[name];
+  if (!raw) return undefined;
 
-  if (!phoneNumberId || !accessToken || !appSecret || !verifyToken) {
+  const cleaned = raw
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/^Bearer\s+/i, "")
+    .trim();
+
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+/**
+ * Identifiants minimum requis pour appeler la Cloud API.
+ * Utilisé aussi par le diagnostic /health.
+ */
+export function getWhatsAppCredentials() {
+  const phoneNumberId = readEnv("WHATSAPP_PHONE_NUMBER_ID");
+  const accessToken   = readEnv("WHATSAPP_ACCESS_TOKEN");
+
+  if (!phoneNumberId || !accessToken) {
     throw new Error(
-      "Variables d'environnement WhatsApp manquantes : WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN"
+      "Variables d'environnement WhatsApp manquantes : WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN"
+    );
+  }
+
+  return { phoneNumberId, accessToken };
+}
+
+export function getWhatsAppConfig() {
+  const { phoneNumberId, accessToken } = getWhatsAppCredentials();
+  const appSecret   = readEnv("WHATSAPP_APP_SECRET");
+  const verifyToken = readEnv("WHATSAPP_VERIFY_TOKEN");
+
+  if (!appSecret || !verifyToken) {
+    throw new Error(
+      "Variables d'environnement WhatsApp manquantes : WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN"
     );
   }
 
