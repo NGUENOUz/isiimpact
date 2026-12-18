@@ -29,18 +29,22 @@ export async function processInboundMessage(msg: InboundMessage): Promise<void> 
   const db    = getSupabaseAdmin();
   const phone = normalizePhone(msg.from);
 
+  console.log("[engine] début processInboundMessage", phone);
+
   // 1. Mode global
-  const { data: settings } = await db
+  const { data: settings, error: settingsErr } = await db
     .from("whatsapp_settings")
     .select("mode, auto_reply")
     .eq("id", 1)
     .single();
 
+  console.log("[engine] settings:", settings, "error:", settingsErr?.message);
+
   const mode: ConversationMode = settings?.mode ?? "OFFLINE";
   const autoReply: boolean     = settings?.auto_reply ?? true;
 
   // 2. Upsert contact
-  const { data: contact } = await db
+  const { data: contact, error: contactErr } = await db
     .from("whatsapp_contacts")
     .upsert(
       { phone_number: phone, display_name: msg.displayName ?? null },
@@ -48,6 +52,8 @@ export async function processInboundMessage(msg: InboundMessage): Promise<void> 
     )
     .select("id")
     .single();
+
+  console.log("[engine] contact:", contact, "error:", contactErr?.message);
 
   if (!contact) return;
 
