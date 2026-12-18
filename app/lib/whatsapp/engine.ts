@@ -30,6 +30,7 @@ export async function processInboundMessage(msg: InboundMessage): Promise<void> 
   const phone = normalizePhone(msg.from);
 
   console.log("[engine] début processInboundMessage", phone);
+  console.log("[engine] SUPABASE_URL:", process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "MANQUANTE");
 
   // 1. Mode global
   const { data: settings, error: settingsErr } = await db
