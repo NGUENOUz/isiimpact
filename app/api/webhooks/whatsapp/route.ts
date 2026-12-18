@@ -1,6 +1,5 @@
 // app/api/webhooks/whatsapp/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { after } from "next/server";
 import { getWhatsAppConfig } from "@/app/lib/whatsapp/config";
 import { verifyWebhookSignature } from "@/app/lib/whatsapp/security";
 import { processInboundMessage } from "@/app/lib/whatsapp/engine";
@@ -22,10 +21,10 @@ export async function GET(req: NextRequest) {
 
 // POST — Réception des événements WhatsApp
 export async function POST(req: NextRequest) {
-  const rawBody  = await req.text();
+  const rawBody   = await req.text();
   const signature = req.headers.get("x-hub-signature-256");
 
-  // Valider la signature HMAC (bypass si SKIP_WEBHOOK_SIGNATURE=true pour debug)
+  // Bypass signature si SKIP_WEBHOOK_SIGNATURE=true (debug uniquement)
   const skipSig = process.env.SKIP_WEBHOOK_SIGNATURE === "true";
   if (!skipSig && !verifyWebhookSignature(rawBody, signature)) {
     console.error("[WhatsApp webhook] Invalid signature", { signature });
@@ -39,39 +38,48 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  // ACK immédiat à Meta (< 5s requis)
-  // Traitement asynchrone via after()
-  after(async () => {
-    try {
-      console.log("[WhatsApp webhook] payload reçu:", JSON.stringify(payload, null, 2));
-      const entries = payload?.entry ?? [];
-      for (const entry of entries) {
-        const changes = entry?.changes ?? [];
-        for (const change of changes) {
-          const value    = change?.value;
-          const messages = value?.messages ?? [];
-          const contacts = value?.contacts ?? [];
+  console.log("[WhatsApp webhook] payload reçu:", JSON.stringify(payload, null, 2));
 
-          for (const message of messages) {
-            if (message.type !== "text") continue;
+  // Traitement direct (sans after() pour compatibilité Vercel)
+  try {
+    const entries = payload?.entry ?? [];
+    for (const entry of entries) {
+      const changes = entry?.changes ?? [];
+      for (const change of changes) {
+        const value    = change?.value;
+        const messages = value?.messages ?? [];
+        const contacts = value?.contacts ?? [];
 
-            const displayName = contacts.find(
-              (c: any) => c.wa_id === message.from
-            )?.profile?.name;
+        console.log("[WhatsApp webhook] messages trouvés:", messages.length);
 
-            await processInboundMessage({
-              from: message.from,
-              messageId: message.id,
-              text: message.text?.body ?? "",
-              displayName,
-            });
+        for (const message of messages) {
+          console.log("[WhatsApp webhook] traitement message:", message.id, message.type, message.from);
+
+          if (message.type !== "text") {
+            console.log("[WhatsApp webhook] type ignoré:", message.type);
+            continue;
           }
+
+          const displayName = contacts.find(
+            (c: any) => c.wa_id === message.from
+          )?.profile?.name;
+
+          console.log("[WhatsApp webhook] appel processInboundMessage pour:", message.from);
+
+          await processInboundMessage({
+            from:        message.from,
+            messageId:   message.id,
+            text:        message.text?.body ?? "",
+            displayName,
+          });
+
+          console.log("[WhatsApp webhook] processInboundMessage terminé");
         }
       }
-    } catch (err) {
-      console.error("[WhatsApp webhook] processing error:", err);
     }
-  });
+  } catch (err) {
+    console.error("[WhatsApp webhook] processing error:", err);
+  }
 
   return NextResponse.json({ status: "ok" }, { status: 200 });
 }
