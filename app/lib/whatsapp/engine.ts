@@ -56,7 +56,10 @@ export async function processInboundMessage(msg: InboundMessage): Promise<void> 
 
   console.log("[engine] contact:", contact, "error:", contactErr?.message);
 
-  if (!contact) return;
+  if (!contact) {
+    console.log("[engine] contact null, abandon");
+    return;
+  }
 
   // 3. Upsert conversation
   const { data: conv } = await db
@@ -72,7 +75,11 @@ export async function processInboundMessage(msg: InboundMessage): Promise<void> 
     .select("id, automation_enabled")
     .single();
 
-  if (!conv) return;
+  console.log("[engine] conv:", conv, "error si absent");
+  if (!conv) {
+    console.log("[engine] conv null, abandon");
+    return;
+  }
 
   // 4. Stocker le message entrant (idempotence)
   const { error: insertErr } = await db.from("whatsapp_messages").insert({
@@ -106,7 +113,9 @@ export async function processInboundMessage(msg: InboundMessage): Promise<void> 
   if (!reply) return;
 
   // 9. Envoyer
+  console.log("[engine] envoi réponse:", reply.substring(0, 50));
   const sent = await sendTextMessage(phone, reply);
+  console.log("[engine] envoi résultat:", sent);
   if (!sent) return;
 
   // 10. Stocker la réponse bot
