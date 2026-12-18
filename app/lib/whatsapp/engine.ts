@@ -1,0 +1,146 @@
+// app/lib/whatsapp/engine.ts
+import { getSupabaseAdmin } from "@/app/lib/supabase";
+import { sendTextMessage, markMessageRead } from "./client";
+import { buildWelcomeMessage } from "./knowledge";
+import { generateLLMReply, type ChatMessage } from "./llm";
+
+export type ConversationMode = "AVAILABLE" | "BUSY" | "OFFLINE";
+
+interface InboundMessage {
+  from: string;
+  messageId: string;
+  text: string;
+  displayName?: string;
+}
+
+function normalizePhone(phone: string): string {
+  return phone.startsWith("+") ? phone : `+${phone}`;
+}
+
+// Convertit les messages Supabase en format ChatMessage pour Groq
+function toHistory(messages: { direction: string; content: string }[]): ChatMessage[] {
+  return messages.map(m => ({
+    role: m.direction === "inbound" ? "user" : "assistant",
+    content: m.content,
+  }));
+}
+
+export async function processInboundMessage(msg: InboundMessage): Promise<void> {
+  const db    = getSupabaseAdmin();
+  const phone = normalizePhone(msg.from);
+
+  // 1. Mode global
+  const { data: settings } = await db
+    .from("whatsapp_settings")
+    .select("mode, auto_reply")
+    .eq("id", 1)
+    .single();
+
+  const mode: ConversationMode = settings?.mode ?? "OFFLINE";
+  const autoReply: boolean     = settings?.auto_reply ?? true;
+
+  // 2. Upsert contact
+  const { data: contact } = await db
+    .from("whatsapp_contacts")
+    .upsert(
+      { phone_number: phone, display_name: msg.displayName ?? null },
+      { onConflict: "phone_number" }
+    )
+    .select("id")
+    .single();
+
+  if (!contact) return;
+
+  // 3. Upsert conversation
+  const { data: conv } = await db
+    .from("whatsapp_conversations")
+    .upsert(
+      {
+        contact_id: contact.id,
+        last_message_at: new Date().toISOString(),
+        last_inbound_at: new Date().toISOString(),
+      },
+      { onConflict: "contact_id" }
+    )
+    .select("id, automation_enabled")
+    .single();
+
+  if (!conv) return;
+
+  // 4. Stocker le message entrant (idempotence)
+  const { error: insertErr } = await db.from("whatsapp_messages").insert({
+    conversation_id:     conv.id,
+    external_message_id: msg.messageId,
+    direction:           "inbound",
+    content:             msg.text,
+    delivery_status:     "delivered",
+  });
+
+  if (insertErr?.code === "23505") return; // déjà traité
+
+  await markMessageRead(msg.messageId).catch(() => null);
+
+  // 5. Mode AVAILABLE → silence
+  if (mode === "AVAILABLE") return;
+
+  // 6. Automation désactivée → silence (prise en main humaine)
+  if (!conv.automation_enabled || !autoReply) return;
+
+  // 7. Récupérer l'historique de la conversation (20 derniers messages)
+  const { data: history } = await db
+    .from("whatsapp_messages")
+    .select("direction, content")
+    .eq("conversation_id", conv.id)
+    .order("created_at", { ascending: true })
+    .limit(20);
+
+  // 8. Générer la réponse
+  const reply = await buildReply(msg.text, mode, toHistory(history ?? []));
+  if (!reply) return;
+
+  // 9. Envoyer
+  const sent = await sendTextMessage(phone, reply);
+  if (!sent) return;
+
+  // 10. Stocker la réponse bot
+  await db.from("whatsapp_messages").insert({
+    conversation_id: conv.id,
+    direction:       "outbound_bot",
+    content:         reply,
+    delivery_status: "sent",
+  });
+}
+
+async function buildReply(
+  text: string,
+  mode: ConversationMode,
+  history: ChatMessage[]
+): Promise<string | null> {
+  const lower = text.toLowerCase().trim();
+
+  // Salutation sur premier message (historique vide) → accueil statique rapide
+  if (history.length <= 1 && /^(bonjour|bonsoir|salut|hello|hi|coucou|bjr)/.test(lower)) {
+    return buildWelcomeMessage(mode);
+  }
+
+  // LLM Groq pour tout le reste
+  const llmReply = await generateLLMReply(text, history, mode);
+  if (llmReply) return llmReply;
+
+  // Fallback si Groq indisponible
+  return mode === "OFFLINE"
+    ? "Merci pour votre message 🙏 Jean-Noël Géhy vous répondra dès que possible. Vous pouvez aussi prendre RDV en ligne : https://isiimpact.com/rendez-vous"
+    : "Je transmets votre message à l'équipe ISI Impact 📨 Pour une réponse rapide : https://isiimpact.com/contact";
+}
+
+export function isHumanEcho(entry: Record<string, unknown>): boolean {
+  try {
+    const changes = (entry as any).changes ?? [];
+    for (const change of changes) {
+      for (const m of change?.value?.messages ?? []) {
+        if (m?.context?.from && m?.type) return true;
+      }
+    }
+  } catch { /* */ }
+  return false;
+}

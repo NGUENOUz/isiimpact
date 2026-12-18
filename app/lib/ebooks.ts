@@ -35,7 +35,7 @@ export interface Ebook {
   badge?: string;
 }
 
-export const WHATSAPP_NUMBER = "+22507000000000"; // ← À mettre à jour avec le vrai numéro
+export const WHATSAPP_NUMBER = "+393755587919";
 
 export const ebooks: Ebook[] = [
   {

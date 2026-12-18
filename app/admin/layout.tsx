@@ -8,12 +8,12 @@ import {
   CalendarX,
   Users,
   Menu,
-  X,
   LogOut,
   LayoutDashboard,
   Video,
   Book,
   Mail,
+  MessageCircle,
 } from "lucide-react";
 
 const LOGO_URL = "https://res.cloudinary.com/dcsl6xhli/image/upload/v1785512523/isislogo_xuaj2i.png";
@@ -26,6 +26,7 @@ const navItems = [
   { href: "/admin/agenda", label: "Mes disponibilités", icon: Calendar },
   { href: "/admin/blocked", label: "Dates bloquées", icon: CalendarX },
   { href: "/admin/reservations", label: "Réservations", icon: Users },
+  { href: "/admin/whatsapp", label: "WhatsApp", icon: MessageCircle },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
