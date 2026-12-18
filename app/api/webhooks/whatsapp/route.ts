@@ -25,8 +25,10 @@ export async function POST(req: NextRequest) {
   const rawBody  = await req.text();
   const signature = req.headers.get("x-hub-signature-256");
 
-  // Valider la signature HMAC
-  if (!verifyWebhookSignature(rawBody, signature)) {
+  // Valider la signature HMAC (bypass en dev pour debug)
+  const isDev = process.env.NODE_ENV === "development";
+  if (!isDev && !verifyWebhookSignature(rawBody, signature)) {
+    console.error("[WhatsApp webhook] Invalid signature", { signature });
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
@@ -41,6 +43,7 @@ export async function POST(req: NextRequest) {
   // Traitement asynchrone via after()
   after(async () => {
     try {
+      console.log("[WhatsApp webhook] payload reçu:", JSON.stringify(payload, null, 2));
       const entries = payload?.entry ?? [];
       for (const entry of entries) {
         const changes = entry?.changes ?? [];
