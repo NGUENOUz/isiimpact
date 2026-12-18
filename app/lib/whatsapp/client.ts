@@ -11,8 +11,8 @@ interface MetaErrorBody {
   };
 }
 
-async function callApi(path: string, body: object): Promise<boolean> {
-  const { accessToken } = getWhatsAppCredentials();
+async function callApi(path: string, body: object, phoneNumberIdOverride?: string): Promise<boolean> {
+  const { accessToken } = getWhatsAppCredentials(phoneNumberIdOverride);
   const res = await fetch(`${WHATSAPP_API_BASE}${path}`, {
     method: "POST",
     headers: {
@@ -36,23 +36,38 @@ async function callApi(path: string, body: object): Promise<boolean> {
   return res.ok;
 }
 
-export async function sendTextMessage(to: string, text: string): Promise<boolean> {
-  const { phoneNumberId } = getWhatsAppCredentials();
-  return callApi(`/${phoneNumberId}/messages`, {
-    messaging_product: "whatsapp",
-    to,
-    type: "text",
-    text: { body: text },
-  });
+export async function sendTextMessage(
+  to: string,
+  text: string,
+  phoneNumberIdOverride?: string
+): Promise<boolean> {
+  const { phoneNumberId } = getWhatsAppCredentials(phoneNumberIdOverride);
+  return callApi(
+    `/${phoneNumberId}/messages`,
+    {
+      messaging_product: "whatsapp",
+      to,
+      type: "text",
+      text: { body: text },
+    },
+    phoneNumberId
+  );
 }
 
-export async function markMessageRead(messageId: string): Promise<boolean> {
-  const { phoneNumberId } = getWhatsAppCredentials();
-  return callApi(`/${phoneNumberId}/messages`, {
-    messaging_product: "whatsapp",
-    status: "read",
-    message_id: messageId,
-  });
+export async function markMessageRead(
+  messageId: string,
+  phoneNumberIdOverride?: string
+): Promise<boolean> {
+  const { phoneNumberId } = getWhatsAppCredentials(phoneNumberIdOverride);
+  return callApi(
+    `/${phoneNumberId}/messages`,
+    {
+      messaging_product: "whatsapp",
+      status: "read",
+      message_id: messageId,
+    },
+    phoneNumberId
+  );
 }
 
 export interface WhatsAppCheckResult {

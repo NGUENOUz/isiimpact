@@ -11,6 +11,14 @@ interface InboundMessage {
   messageId: string;
   text: string;
   displayName?: string;
+  /** phone_number_id Meta du numéro business qui a reçu le message (multi-numéros). */
+  phoneNumberId?: string;
+}
+
+interface ConversationRow {
+  id: string;
+  automation_enabled: boolean;
+  whatsapp_phone_number_id?: string | null;
 }
 
 function normalizePhone(phone: string): string {
@@ -158,25 +166,49 @@ export async function processInboundMessage(msg: InboundMessage): Promise<void> 
     return;
   }
 
-  // 3. Upsert conversation
-  const { data: conv } = await db
-    .from("whatsapp_conversations")
-    .upsert(
-      {
-        contact_id: contact.id,
-        last_message_at: new Date().toISOString(),
-        last_inbound_at: new Date().toISOString(),
-      },
-      { onConflict: "contact_id" }
-    )
-    .select("id, automation_enabled")
-    .single();
+  // 3. Upsert conversation (+ mémoriser le numéro business utilisé, si dispo)
+  const now = new Date().toISOString();
+  const convBase = {
+    contact_id: contact.id,
+    last_message_at: now,
+    last_inbound_at: now,
+  };
+
+  let conv: ConversationRow | null = null;
+
+  if (msg.phoneNumberId) {
+    const { data, error } = await db
+      .from("whatsapp_conversations")
+      .upsert(
+        { ...convBase, whatsapp_phone_number_id: msg.phoneNumberId },
+        { onConflict: "contact_id" }
+      )
+      .select("id, automation_enabled, whatsapp_phone_number_id")
+      .single();
+    if (data) conv = data as ConversationRow;
+    if (error) {
+      // Migration 003 pas encore exécutée : on continue sans casser le flux.
+      console.warn("[engine] phone_number_id non enregistré (migration 003 ?):", error.message);
+    }
+  }
+
+  if (!conv) {
+    const { data, error } = await db
+      .from("whatsapp_conversations")
+      .upsert(convBase, { onConflict: "contact_id" })
+      .select("id, automation_enabled")
+      .single();
+    if (error) console.warn("[engine] upsert conversation:", error.message);
+    if (data) conv = data as ConversationRow;
+  }
 
   console.log("[engine] conv:", conv, "error si absent");
   if (!conv) {
     console.log("[engine] conv null, abandon");
     return;
   }
+
+  const replyPhoneNumberId = conv.whatsapp_phone_number_id || msg.phoneNumberId || undefined;
 
   // 4. Stocker le message entrant (idempotence)
   const { error: insertErr } = await db.from("whatsapp_messages").insert({
@@ -192,7 +224,7 @@ export async function processInboundMessage(msg: InboundMessage): Promise<void> 
   // 4bis. Alimenter le lead (même en mode humain, pour ne rien perdre)
   await captureLead(db, contact.id, msg.text);
 
-  await markMessageRead(msg.messageId).catch(() => null);
+  await markMessageRead(msg.messageId, replyPhoneNumberId).catch(() => null);
 
   // 5. Mode AVAILABLE → silence
   if (mode === "AVAILABLE") return;
@@ -233,7 +265,7 @@ export async function processInboundMessage(msg: InboundMessage): Promise<void> 
 
   // 9. Envoyer
   console.log("[engine] envoi réponse:", reply.substring(0, 50));
-  const sent = await sendTextMessage(phone, reply);
+  const sent = await sendTextMessage(phone, reply, replyPhoneNumberId);
   console.log("[engine] envoi résultat:", sent);
   if (!sent) return;
 

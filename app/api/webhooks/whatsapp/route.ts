@@ -19,6 +19,28 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 }
 
+interface WhatsAppWebhookMessage {
+  id: string;
+  from: string;
+  type: string;
+  text?: { body?: string };
+}
+
+interface WhatsAppWebhookContact {
+  wa_id?: string;
+  profile?: { name?: string };
+}
+
+interface WhatsAppWebhookValue {
+  metadata?: { phone_number_id?: string; display_phone_number?: string };
+  messages?: WhatsAppWebhookMessage[];
+  contacts?: WhatsAppWebhookContact[];
+}
+
+interface WhatsAppWebhookPayload {
+  entry?: { changes?: { value?: WhatsAppWebhookValue }[] }[];
+}
+
 // POST — Réception des événements WhatsApp
 export async function POST(req: NextRequest) {
   const rawBody   = await req.text();
@@ -31,9 +53,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
-  let payload: any;
+  let payload: WhatsAppWebhookPayload;
   try {
-    payload = JSON.parse(rawBody);
+    payload = JSON.parse(rawBody) as WhatsAppWebhookPayload;
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
@@ -49,6 +71,8 @@ export async function POST(req: NextRequest) {
         const value    = change?.value;
         const messages = value?.messages ?? [];
         const contacts = value?.contacts ?? [];
+        const metadata = value?.metadata;
+        const phoneNumberId = metadata?.phone_number_id;
 
         console.log("[WhatsApp webhook] messages trouvés:", messages.length);
 
@@ -61,16 +85,17 @@ export async function POST(req: NextRequest) {
           }
 
           const displayName = contacts.find(
-            (c: any) => c.wa_id === message.from
+            (c: WhatsAppWebhookContact) => c.wa_id === message.from
           )?.profile?.name;
 
-          console.log("[WhatsApp webhook] appel processInboundMessage pour:", message.from);
+          console.log("[WhatsApp webhook] appel processInboundMessage pour:", message.from, "via", phoneNumberId);
 
           await processInboundMessage({
-            from:        message.from,
-            messageId:   message.id,
-            text:        message.text?.body ?? "",
+            from:          message.from,
+            messageId:     message.id,
+            text:          message.text?.body ?? "",
             displayName,
+            phoneNumberId,
           });
 
           console.log("[WhatsApp webhook] processInboundMessage terminé");

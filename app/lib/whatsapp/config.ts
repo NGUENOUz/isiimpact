@@ -24,9 +24,10 @@ function readEnv(name: string): string | undefined {
  * Identifiants minimum requis pour appeler la Cloud API.
  * Utilisé aussi par le diagnostic /health.
  */
-export function getWhatsAppCredentials() {
-  const phoneNumberId = readEnv("WHATSAPP_PHONE_NUMBER_ID");
+export function getWhatsAppCredentials(phoneNumberIdOverride?: string) {
+  const defaultPhoneNumberId = readEnv("WHATSAPP_PHONE_NUMBER_ID");
   const accessToken   = readEnv("WHATSAPP_ACCESS_TOKEN");
+  const phoneNumberId = phoneNumberIdOverride?.trim() || defaultPhoneNumberId;
 
   if (!phoneNumberId || !accessToken) {
     throw new Error(

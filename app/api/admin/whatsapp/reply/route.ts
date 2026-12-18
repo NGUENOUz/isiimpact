@@ -3,6 +3,16 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/app/lib/supabase";
 import { sendTextMessage } from "@/app/lib/whatsapp/client";
 
+interface ReplyContact {
+  phone_number?: string | null;
+}
+
+interface ReplyConversation {
+  id: string;
+  whatsapp_phone_number_id?: string | null;
+  whatsapp_contacts?: ReplyContact | ReplyContact[] | null;
+}
+
 export async function POST(req: Request) {
   const { conversationId, message } = await req.json();
 
@@ -12,20 +22,41 @@ export async function POST(req: Request) {
 
   const db = getSupabaseAdmin();
 
-  // Récupérer le numéro du contact
-  const { data: conv } = await db
+  // Récupérer le numéro du contact (et le numéro business si la migration 003 est passée)
+  let conv: ReplyConversation | null = null;
+
+  const withNumber = await db
     .from("whatsapp_conversations")
-    .select("id, whatsapp_contacts ( phone_number )")
+    .select("id, whatsapp_phone_number_id, whatsapp_contacts ( phone_number )")
     .eq("id", conversationId)
     .single();
 
+  if (withNumber.data && !withNumber.error) {
+    conv = withNumber.data as unknown as ReplyConversation;
+  } else {
+    const fallback = await db
+      .from("whatsapp_conversations")
+      .select("id, whatsapp_contacts ( phone_number )")
+      .eq("id", conversationId)
+      .single();
+    if (fallback.data && !fallback.error) {
+      conv = fallback.data as unknown as ReplyConversation;
+    }
+  }
+
   if (!conv) return NextResponse.json({ error: "Conversation introuvable" }, { status: 404 });
 
-  const phone = (conv as any).whatsapp_contacts?.phone_number;
+  const contacts = conv.whatsapp_contacts;
+  const contact = Array.isArray(contacts) ? contacts[0] : contacts;
+  const phone = contact?.phone_number;
   if (!phone) return NextResponse.json({ error: "Numéro introuvable" }, { status: 404 });
 
-  // Envoyer via WhatsApp Cloud API
-  const sent = await sendTextMessage(phone, message.trim());
+  // Envoyer via WhatsApp Cloud API depuis le bon numéro business
+  const sent = await sendTextMessage(
+    phone,
+    message.trim(),
+    conv.whatsapp_phone_number_id || undefined
+  );
   if (!sent) return NextResponse.json({ error: "Échec envoi WhatsApp" }, { status: 502 });
 
   // Stocker le message
