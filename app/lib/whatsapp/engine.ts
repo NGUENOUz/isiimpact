@@ -124,7 +124,8 @@ async function buildReply(
   }
 
   // LLM Groq pour tout le reste
-  const llmReply = await generateLLMReply(text, history, mode);
+  const llmMode = mode === "AVAILABLE" ? "BUSY" : mode;
+  const llmReply = await generateLLMReply(text, history, llmMode);
   if (llmReply) return llmReply;
 
   // Fallback si Groq indisponible
