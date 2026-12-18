@@ -120,7 +120,7 @@ async function buildReply(
 
   // Salutation sur premier message (historique vide) → accueil statique rapide
   if (history.length <= 1 && /^(bonjour|bonsoir|salut|hello|hi|coucou|bjr)/.test(lower)) {
-    return buildWelcomeMessage(mode);
+    return buildWelcomeMessage(mode === "AVAILABLE" ? "BUSY" : mode);
   }
 
   // LLM Groq pour tout le reste
