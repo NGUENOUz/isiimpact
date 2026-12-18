@@ -2,7 +2,12 @@
 import { KNOWLEDGE } from "./knowledge";
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL        = "llama-3.3-70b-versatile"; // rapide + gratuit sur Groq
+// Modèle configurable via GROQ_MODEL (les modèles Groq changent régulièrement).
+// Défaut : remplacement officiel de llama-3.3-70b-versatile, arrêté le 16/08/2026.
+const DEFAULT_MODEL = "openai/gpt-oss-120b";
+const MODEL         = process.env.GROQ_MODEL?.trim() || DEFAULT_MODEL;
+// Modèles essayés automatiquement si le modèle principal n'existe plus côté Groq.
+const FALLBACK_MODELS = ["openai/gpt-oss-20b"];
 
 export interface ChatMessage {
   role: "user" | "assistant" | "system";
@@ -70,13 +75,31 @@ ${KNOWLEDGE.webinaires.description} → https://isiimpact.com/webinaire
 - Toujours terminer par une action concrète (lien, question de qualification, ou confirmation de rappel)`;
 }
 
+function buildRequestBody(model: string, messages: ChatMessage[]): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    model,
+    messages,
+    max_completion_tokens: 1024,
+    temperature: 0.6,
+  };
+
+  // Les modèles GPT-OSS raisonnent avant de répondre : on limite le raisonnement
+  // et on ne renvoie que la réponse finale.
+  if (/gpt-oss/i.test(model)) {
+    body.reasoning_effort   = process.env.GROQ_REASONING_EFFORT?.trim() || "low";
+    body.include_reasoning  = false;
+  }
+
+  return body;
+}
+
 // ─── Appel Groq ───────────────────────────────────────────────────────────────
 export async function generateLLMReply(
   userMessage: string,
   history: ChatMessage[],
   mode: "BUSY" | "OFFLINE"
 ): Promise<string | null> {
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) {
     console.error("[LLM] GROQ_API_KEY manquante");
     return null;
@@ -89,31 +112,50 @@ export async function generateLLMReply(
     { role: "user", content: userMessage },
   ];
 
-  try {
-    const res = await fetch(GROQ_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        messages,
-        max_tokens: 300,
-        temperature: 0.5,
-      }),
-    });
+  const candidates = Array.from(new Set([MODEL, ...FALLBACK_MODELS]));
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      console.error("[LLM] Groq error", res.status, err);
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    const isLast = i === candidates.length - 1;
+
+    try {
+      const res = await fetch(GROQ_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(buildRequestBody(model, messages)),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        console.error(`[LLM] Groq error ${res.status} (${model})`, err);
+
+        const errCode = (err as { error?: { code?: string } })?.error?.code;
+        const isModelError = res.status === 404 || errCode === "model_not_found";
+        if (isModelError && !isLast) {
+          console.warn(`[LLM] Modèle indisponible (${model}), essai du modèle suivant`);
+          continue;
+        }
+        return null;
+      }
+
+      const data = await res.json();
+      const content: string = data.choices?.[0]?.message?.content?.trim() ?? "";
+
+      if (!content) {
+        console.error(`[LLM] Réponse vide de Groq (${model})`);
+        if (!isLast) continue;
+        return null;
+      }
+
+      return content;
+    } catch (err) {
+      console.error(`[LLM] fetch error (${model})`, err);
       return null;
     }
-
-    const data = await res.json();
-    return data.choices?.[0]?.message?.content?.trim() ?? null;
-  } catch (err) {
-    console.error("[LLM] fetch error", err);
-    return null;
   }
+
+  return null;
 }
