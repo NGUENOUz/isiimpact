@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Target, Users, Sparkles, CheckCircle2 } from "lucide-react";
+import { ArrowRight, Target, Users, Sparkles } from "lucide-react";
 
 const HERO_IMAGE =
   "https://res.cloudinary.com/dcsl6xhli/image/upload/v1786495197/ChatGPT_Image_Jul_31__2026__06_37_27_PM-removebg-preview_syhuvk.png";
@@ -32,7 +32,7 @@ export default function ServicesHero() {
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center min-h-[500px]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center lg:min-h-[500px]">
 
           {/* Left Column: Text & Offers (7 cols) */}
           <div
@@ -55,7 +55,7 @@ export default function ServicesHero() {
             <div className="w-12 h-1 bg-[#E30613] mb-5" />
 
             <p className="text-gray-600 text-sm sm:text-base leading-relaxed max-w-xl mb-6">
-              Que vous soyez jeune professionnel, entrepreneur ou manager, nous vous aidons à clarifier vos procédures, surmonter les croyances limitantes et passer à l'action avec assurance.
+              Que vous soyez jeune professionnel, entrepreneur ou manager, nous vous aidons à clarifier vos procédures, surmonter les croyances limitantes et passer à l&apos;action avec assurance.
             </p>
 
             {/* Quick Benefits Pills */}
@@ -92,42 +92,40 @@ export default function ServicesHero() {
           </div>
 
           {/* Right Column: Image & Floating Badge (5 cols) */}
-          <div className="lg:col-span-5 relative flex items-end justify-center lg:justify-end min-h-[420px]">
-            {/* Red Blob Accent */}
-            <div
-              className="absolute bottom-0 right-0 pointer-events-none"
-              style={{
-                width: "min(360px, 70vw)",
-                height: "min(360px, 70vw)",
-                background: "#E30613",
-                borderRadius: "62% 38% 30% 70% / 60% 44% 56% 40%",
-                zIndex: 0,
-              }}
-            />
+          <div className="lg:col-span-5 relative flex flex-col items-center lg:items-end lg:justify-end gap-4 lg:gap-0">
+            <div className="relative flex items-end justify-center lg:justify-end w-full max-w-[420px] lg:max-w-none">
+              {/* Red Blob Accent */}
+              <div
+                className="absolute bottom-0 right-0 pointer-events-none w-[250px] h-[250px] sm:w-[310px] sm:h-[310px] lg:w-[360px] lg:h-[360px]"
+                style={{
+                  background: "#E30613",
+                  borderRadius: "62% 38% 30% 70% / 60% 44% 56% 40%",
+                  zIndex: 0,
+                }}
+              />
 
-            {/* Floating Black Card */}
+              {/* Image */}
+              <img
+                src={HERO_IMAGE}
+                alt="Jean Noël Gehy – ISI Impact Services"
+                className={`relative z-10 w-auto max-w-full h-auto max-h-[340px] sm:max-h-[400px] lg:max-h-[480px] lg:h-[460px] object-contain object-bottom transition-all duration-1000 ease-out ${
+                  visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
+                }`}
+              />
+            </div>
+
+            {/* Badge expérience : sous la photo sur mobile, en bas à gauche sur desktop */}
             <div
-              className={`absolute z-20 bg-black text-white rounded-2xl p-5 shadow-2xl transition-all duration-700 delay-300 ease-out ${
+              className={`z-20 bg-black text-white rounded-2xl p-5 shadow-2xl w-full max-w-[340px] lg:w-[190px] lg:max-w-none lg:absolute lg:bottom-4 lg:left-0 transition-all duration-700 delay-300 ease-out ${
                 visible ? "opacity-100 translate-x-0" : "opacity-0 translate-x-6"
               }`}
-              style={{ top: 20, left: 10, width: 190 }}
             >
               <span className="text-[#E30613] text-2xl font-black block mb-0.5">12+ Ans</span>
-              <p className="text-xs font-bold text-white leading-tight">D'expérience terrain</p>
+              <p className="text-xs font-bold text-white leading-tight">D&apos;expérience terrain</p>
               <p className="text-[10px] text-gray-400 mt-1 leading-tight">
                 En leadership, management &amp; programmes socio-éducatifs.
               </p>
             </div>
-
-            {/* Image */}
-            <img
-              src={HERO_IMAGE}
-              alt="Jean Noël Gehy – ISI Impact Services"
-              className={`relative z-10 w-auto object-contain object-bottom transition-all duration-1000 ease-out ${
-                visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-              }`}
-              style={{ height: 460, maxHeight: 480, marginRight: "-10px" }}
-            />
           </div>
 
         </div>
